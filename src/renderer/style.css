@@ -1,0 +1,83 @@
+:root {
+  color-scheme: light;
+  --bg: #f6f6f4; --surface: #ffffff; --surface-2: #efefec; --border: #dcdcd6;
+  --text: #191919; --text-2: #666666; --accent: #257de0; --accent-text: #ffffff;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --danger: #c4302b;
+  --heat-0: #efefec; --heat-1: #cce3fd; --heat-2: #84b9f3; --heat-3: #338ced; --heat-4: #1b64be; --heat-5: #0e3d7e;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121212; --surface: #191919; --surface-2: #262626; --border: #383838;
+  --text: #efefef; --text-2: #9c9c9c; --accent: #338ced;
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05;
+  --danger: #eb6263;
+  --heat-0: #262626; --heat-1: #0e3d7e; --heat-2: #1757ac; --heat-3: #2370cd; --heat-4: #519ced; --heat-5: #9dc8f7;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+aside { width: 210px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 16px 10px; gap: 4px; }
+aside h1 { font-size: 18px; margin: 0 8px 14px; }
+aside nav button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 8px; color: var(--text); font: inherit; cursor: pointer; }
+aside nav button:hover { background: var(--surface-2); }
+aside nav button.active { background: var(--accent); color: var(--accent-text); }
+#syncStatus { margin-top: auto; font-size: 12px; color: var(--text-2); padding: 8px; }
+main { flex: 1; overflow: auto; padding: 24px 32px; }
+h2 { margin: 0 0 16px; font-size: 22px; }
+h3 { margin: 24px 0 10px; font-size: 16px; }
+button, select, input, textarea { font: inherit; color: var(--text); }
+button { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.danger { color: var(--danger); }
+button:disabled { opacity: .5; cursor: default; }
+input, select, textarea { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; }
+textarea { width: 100%; min-height: 90px; resize: vertical; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.muted { color: var(--text-2); }
+.card-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 12px; overflow: hidden; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-weight: 600; color: var(--text-2); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--surface-2); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 8px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+.kpi .v { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--text-2); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .axis { fill: var(--text-2); font-size: 10px; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); margin: 4px 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+details summary { cursor: pointer; color: var(--text-2); font-size: 12px; margin-top: 6px; }
+details table { font-size: 12px; margin-top: 6px; }
+/* Karten-Verwaltung */
+.split { display: grid; grid-template-columns: 260px 1fr; gap: 16px; align-items: start; }
+.tree button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 5px 8px; border-radius: 6px; }
+.tree button.active { background: var(--surface-2); font-weight: 600; }
+.tag { display: inline-block; background: var(--surface-2); border-radius: 10px; padding: 0 8px; font-size: 12px; margin: 1px 2px; }
+.clip { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Lernen */
+.study { max-width: 760px; margin: 0 auto; }
+.flash { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 36px; min-height: 260px; font-size: 22px; text-align: center; }
+.flash hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
+.flash .answer { color: var(--text); }
+.flash code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+.rate { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+.rate button { padding: 12px; }
+.rate small { display: block; color: var(--text-2); }
+.counts span { margin-right: 14px; font-variant-numeric: tabular-nums; }
+.diff-ok { color: var(--series-3); }
+.diff-bad { color: var(--danger); }
+dialog { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 20px; width: min(640px, 92vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .4); }
+label { display: block; margin: 10px 0 4px; color: var(--text-2); font-size: 12px; }
+.toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+kbd { border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+.card-box > h3:first-child { margin-top: 0; }

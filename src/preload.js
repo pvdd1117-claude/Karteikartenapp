@@ -1,0 +1,13 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  load: () => ipcRenderer.invoke('data:load'),
+  save: state => ipcRenderer.invoke('data:save', state),
+  sync: () => ipcRenderer.invoke('sync:run'),
+  chooseSyncFolder: () => ipcRenderer.invoke('sync:choose'),
+  clearSyncFolder: () => ipcRenderer.invoke('sync:clear'),
+  setConfig: patch => ipcRenderer.invoke('config:set', patch),
+  exportFile: (content, name, ext) => ipcRenderer.invoke('file:export', { content, name, ext }),
+  importFile: exts => ipcRenderer.invoke('file:import', { exts }),
+  openDataFolder: () => ipcRenderer.invoke('folder:open'),
+});
