@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('api', {
   setConfig: patch => ipcRenderer.invoke('config:set', patch),
   exportFile: (content, name, ext) => ipcRenderer.invoke('file:export', { content, name, ext }),
   importFile: exts => ipcRenderer.invoke('file:import', { exts }),
+  aiGenerate: () => ipcRenderer.invoke('ai:generate'),
   openDataFolder: () => ipcRenderer.invoke('folder:open'),
 });

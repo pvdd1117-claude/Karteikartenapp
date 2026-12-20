@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Merge = require('./core/merge');
+const AICards = require('./core/aicards');
 
 const SYNC_SUBDIR = 'Karteikarten-Sync';
 let win;
@@ -77,6 +78,61 @@ function runSync() {
   });
 }
 
+
+const IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+const MAX_FILE = 25 * 1024 * 1024;
+const MAX_CHARS = 60000; // shortcut: Obergrenze pro Import, damit das Gratis-Kontingent nicht leerläuft
+
+async function readSource(file) {
+  const ext = path.extname(file).slice(1).toLowerCase();
+  if (fs.statSync(file).size > MAX_FILE) throw new Error('Datei zu groß (max. 25 MB)');
+  const buf = fs.readFileSync(file);
+  if (ext in IMG_MIME) return { image: 'data:' + IMG_MIME[ext] + ';base64,' + buf.toString('base64') };
+  if (ext === 'docx') return { text: (await require('mammoth').extractRawText({ buffer: buf })).value };
+  if (ext === 'pdf') {
+    const { extractText, getDocumentProxy } = await import('unpdf');
+    const pdf = await getDocumentProxy(new Uint8Array(buf));
+    return { text: (await extractText(pdf, { mergePages: true })).text }; // shortcut: Scan-PDFs ohne Text als Bilder hochladen
+  }
+  return { text: buf.toString('utf8') };
+}
+
+async function askModel(content) {
+  const ai = config.ai || {};
+  const base = (ai.url || 'http://localhost:3001/v1').replace(/\/+$/, '');
+  const res = await fetch(base + '/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(ai.key ? { Authorization: 'Bearer ' + ai.key } : {}) },
+    body: JSON.stringify({ model: ai.model || 'auto', messages: [{ role: 'system', content: AICards.SYSTEM }, { role: 'user', content }] }),
+    signal: AbortSignal.timeout(180000),
+  });
+  if (!res.ok) throw new Error('KI-Server: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
+  const j = await res.json();
+  return AICards.parseCards(j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '');
+}
+
+async function aiGenerate() {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PDF, Word, Bilder, Text', extensions: ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'md'] }] });
+  if (r.canceled) return null;
+  const cards = [];
+  const problems = [];
+  let budget = MAX_CHARS;
+  for (const file of r.filePaths) {
+    const name = path.basename(file);
+    try {
+      const src = await readSource(file);
+      const jobs = src.image
+        ? [[{ type: 'text', text: 'Erstelle Karteikarten aus diesem Bild.' }, { type: 'image_url', image_url: { url: src.image } }]]
+        : AICards.chunk(src.text.slice(0, budget)).map(t => 'Material:\n\n' + t);
+      if (!jobs.length) throw new Error('kein Text gefunden');
+      if (src.text) budget -= src.text.length;
+      for (const j of jobs) cards.push(...await askModel(j));
+    } catch (e) { problems.push(name + ': ' + e.message); }
+  }
+  const seen = new Set();
+  return { name: path.basename(r.filePaths[0]).replace(/\.[^.]+$/, ''), problems, cards: cards.filter(c => !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())) };
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 900, minHeight: 600,
@@ -113,6 +169,7 @@ app.whenReady().then(() => {
   ipcMain.handle('sync:clear', () => { delete config.syncFolder; saveConfig(); return config; });
   ipcMain.handle('config:set', (_e, patch) => {
     for (const k of ['deviceName', 'theme']) if (k in patch) config[k] = String(patch[k]).slice(0, 80);
+    if (patch.ai) config.ai = { url: String(patch.ai.url || '').slice(0, 200), key: String(patch.ai.key || '').slice(0, 300), model: String(patch.ai.model || '').slice(0, 100) };
     if ('typeAnswer' in patch) config.typeAnswer = !!patch.typeAnswer;
     saveConfig();
     return config;
@@ -128,6 +185,7 @@ app.whenReady().then(() => {
     if (r.canceled) return null;
     return { name: path.basename(r.filePaths[0]), content: fs.readFileSync(r.filePaths[0], 'utf8') };
   });
+  ipcMain.handle('ai:generate', () => aiGenerate().catch(e => ({ cards: [], problems: [e.message] })));
   ipcMain.handle('folder:open', () => shell.openPath(app.getPath('userData')));
 
   createWindow();
