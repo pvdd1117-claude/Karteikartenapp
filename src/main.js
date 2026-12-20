@@ -105,6 +105,9 @@ async function askModel(content) {
     headers: { 'Content-Type': 'application/json', ...(ai.key ? { Authorization: 'Bearer ' + ai.key } : {}) },
     body: JSON.stringify({ model: ai.model || 'auto', messages: [{ role: 'system', content: AICards.SYSTEM }, { role: 'user', content }] }),
     signal: AbortSignal.timeout(180000),
+  }).catch(e => {
+    if (e.name === 'TimeoutError') throw new Error('KI-Server antwortet nicht (Zeitlimit)');
+    throw new Error('KI-Server unter ' + base + ' nicht erreichbar (' + ((e.cause && e.cause.code) || e.message) + '). Läuft FreeLLMAPI? URL in Einstellungen → KI-Import prüfen.');
   });
   if (!res.ok) throw new Error('KI-Server: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
   const j = await res.json();
