@@ -242,6 +242,7 @@ app.whenReady().then(() => {
 
   createWindow();
   startMcp();
+  startUpdater();
 });
 
 // Beim Beenden noch einmal synchronisieren, damit andere Geräte den letzten Stand sehen.
