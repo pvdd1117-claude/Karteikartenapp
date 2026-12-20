@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   setConfig: patch => ipcRenderer.invoke('config:set', patch),
   exportFile: (content, name, ext) => ipcRenderer.invoke('file:export', { content, name, ext }),
   importFile: exts => ipcRenderer.invoke('file:import', { exts }),
+  onAiProgress: cb => ipcRenderer.on('ai:progress', (_e, p) => cb(p)),
   aiGenerate: () => ipcRenderer.invoke('ai:generate'),
   openDataFolder: () => ipcRenderer.invoke('folder:open'),
 });
