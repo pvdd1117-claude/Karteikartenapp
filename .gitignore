@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.exe
+*.zip
+*.log
+.env
+data.json

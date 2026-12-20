@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Karteikarten</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <h1>Karteikarten</h1>
+    <nav>
+      <button data-view="home">Übersicht</button>
+      <button data-view="cards">Karten</button>
+      <button data-view="stats">Statistik</button>
+      <button data-view="settings">Einstellungen</button>
+    </nav>
+    <div id="syncStatus"></div>
+  </aside>
+  <main id="main"></main>
+  <dialog id="dialog"></dialog>
+  <div class="toast" id="toast"></div>
+  <script src="../core/srs.js"></script>
+  <script src="../core/model.js"></script>
+  <script src="../core/stats.js"></script>
+  <script src="../core/merge.js"></script>
+  <script src="../core/csv.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

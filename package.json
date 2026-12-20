@@ -1,0 +1,26 @@
+{
+  "name": "karteikartenapp",
+  "productName": "Karteikarten",
+  "version": "1.0.0",
+  "description": "Karteikarten-Lern-App für Windows mit Spaced Repetition, Auswertungen und Ordner-Sync",
+  "main": "src/main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.pvdd.karteikarten",
+    "productName": "Karteikarten",
+    "files": ["src/**/*", "package.json"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}

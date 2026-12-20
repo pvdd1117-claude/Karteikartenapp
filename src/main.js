@@ -1,0 +1,144 @@
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const Merge = require('./core/merge');
+
+const SYNC_SUBDIR = 'Karteikarten-Sync';
+let win;
+let config;
+let state;
+let writeQueue = Promise.resolve();
+
+const userFile = name => path.join(app.getPath('userData'), name);
+
+function readJson(file, fallback) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
+}
+
+// Erst temporär schreiben, dann umbenennen: bei Absturz bleibt die alte Datei heil.
+function writeJsonAtomic(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data));
+  fs.renameSync(tmp, file);
+}
+
+function queue(fn) {
+  writeQueue = writeQueue.then(fn, fn);
+  return writeQueue;
+}
+
+function backup() {
+  const dir = userFile('backups');
+  const file = path.join(dir, 'daten-' + new Date().toISOString().slice(0, 10) + '.json');
+  if (fs.existsSync(file) || !fs.existsSync(userFile('data.json'))) return;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(userFile('data.json'), file);
+  const old = fs.readdirSync(dir).filter(f => f.startsWith('daten-')).sort().reverse().slice(14);
+  for (const f of old) fs.unlinkSync(path.join(dir, f));
+}
+
+function saveConfig() { writeJsonAtomic(userFile('config.json'), config); }
+
+function saveState(next) {
+  state = Merge.validate(next);
+  return queue(() => { backup(); writeJsonAtomic(userFile('data.json'), state); });
+}
+
+// Jedes Gerät schreibt nur seine eigene Datei in den Sync-Ordner und liest die der anderen.
+// So überschreiben sich Geräte nie gegenseitig, auch nicht über OneDrive/Dropbox/Syncthing.
+function runSync() {
+  return queue(() => {
+    if (!config.syncFolder) return { ok: false, error: 'Kein Sync-Ordner gewählt' };
+    const dir = path.join(config.syncFolder, SYNC_SUBDIR);
+    if (!fs.existsSync(config.syncFolder)) return { ok: false, error: 'Sync-Ordner nicht erreichbar' };
+    fs.mkdirSync(dir, { recursive: true });
+    const devices = [];
+    const problems = [];
+    let merged = state;
+    for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) {
+      if (f === config.deviceId + '.json') continue;
+      try {
+        const remote = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        merged = Merge.merge(merged, Merge.validate(remote.state));
+        devices.push({ name: remote.deviceName || f, writtenAt: remote.writtenAt });
+      } catch (e) {
+        problems.push(f + ': ' + e.message); // z. B. Datei wird gerade noch hochgeladen
+      }
+    }
+    state = merged;
+    backup();
+    writeJsonAtomic(userFile('data.json'), state);
+    writeJsonAtomic(path.join(dir, config.deviceId + '.json'), { deviceName: config.deviceName, writtenAt: Date.now(), state });
+    config.lastSync = Date.now();
+    saveConfig();
+    return { ok: true, state, devices, problems, lastSync: config.lastSync };
+  });
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280, height: 820, minWidth: 900, minHeight: 600,
+    title: 'Karteikarten',
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
+app.whenReady().then(() => {
+  config = readJson(userFile('config.json'), {});
+  if (!config.deviceId) {
+    config.deviceId = crypto.randomUUID();
+    config.deviceName = require('os').hostname();
+    saveConfig();
+  }
+  state = Object.assign(Merge.emptyState(), readJson(userFile('data.json'), Merge.emptyState()));
+
+  ipcMain.handle('data:load', () => ({ state, config }));
+  ipcMain.handle('data:save', (_e, next) => saveState(next).then(() => true));
+  ipcMain.handle('sync:run', () => runSync());
+  ipcMain.handle('sync:choose', async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Sync-Ordner wählen (z. B. in OneDrive)', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled) return config;
+    config.syncFolder = r.filePaths[0];
+    saveConfig();
+    return config;
+  });
+  ipcMain.handle('sync:clear', () => { delete config.syncFolder; saveConfig(); return config; });
+  ipcMain.handle('config:set', (_e, patch) => {
+    for (const k of ['deviceName', 'theme']) if (k in patch) config[k] = String(patch[k]).slice(0, 80);
+    if ('typeAnswer' in patch) config.typeAnswer = !!patch.typeAnswer;
+    saveConfig();
+    return config;
+  });
+  ipcMain.handle('file:export', async (_e, { content, name, ext }) => {
+    const r = await dialog.showSaveDialog(win, { defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (r.canceled) return false;
+    fs.writeFileSync(r.filePath, content, 'utf8');
+    return true;
+  });
+  ipcMain.handle('file:import', async (_e, { exts }) => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Dateien', extensions: exts }] });
+    if (r.canceled) return null;
+    return { name: path.basename(r.filePaths[0]), content: fs.readFileSync(r.filePaths[0], 'utf8') };
+  });
+  ipcMain.handle('folder:open', () => shell.openPath(app.getPath('userData')));
+
+  createWindow();
+});
+
+// Beim Beenden noch einmal synchronisieren, damit andere Geräte den letzten Stand sehen.
+let quitting = false;
+app.on('before-quit', e => {
+  if (quitting || !config || !config.syncFolder) return;
+  e.preventDefault();
+  quitting = true;
+  runSync().catch(() => {}).finally(() => app.quit());
+});
+app.on('window-all-closed', () => app.quit());
