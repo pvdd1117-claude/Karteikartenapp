@@ -117,23 +117,32 @@ async function askModel(content) {
 async function aiGenerate() {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'PDF, Word, Bilder, Text', extensions: ['pdf', 'docx', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'txt', 'md'] }] });
   if (r.canceled) return null;
-  const cards = [];
+  const progress = (done, total, label) => win.webContents.send('ai:progress', { done, total, label });
   const problems = [];
+  const jobs = [];
   let budget = MAX_CHARS;
+  progress(0, 0, 'Dateien lesen …');
   for (const file of r.filePaths) {
     const name = path.basename(file);
     try {
       const src = await readSource(file);
-      const jobs = src.image
-        ? [[{ type: 'text', text: 'Erstelle Karteikarten aus diesem Bild.' }, { type: 'image_url', image_url: { url: src.image } }]]
-        : AICards.chunk(src.text.slice(0, budget)).map(t => 'Material:\n\n' + t);
-      if (!jobs.length) throw new Error('kein Text gefunden');
-      if (src.text) budget -= src.text.length;
-      for (const j of jobs) cards.push(...await askModel(j));
+      if (src.image) jobs.push({ name, content: [{ type: 'text', text: 'Erstelle Karteikarten aus diesem Bild.' }, { type: 'image_url', image_url: { url: src.image } }] });
+      else {
+        const parts = AICards.chunk(src.text.slice(0, Math.max(0, budget)));
+        if (!parts.length) throw new Error('kein Text gefunden');
+        budget -= src.text.length;
+        parts.forEach((t, i) => jobs.push({ name: name + (parts.length > 1 ? ' (' + (i + 1) + '/' + parts.length + ')' : ''), content: 'Material:\n\n' + t }));
+      }
     } catch (e) { problems.push(name + ': ' + e.message); }
   }
+  const cards = [];
+  for (let i = 0; i < jobs.length; i++) {
+    progress(i, jobs.length, jobs[i].name);
+    try { cards.push(...await askModel(jobs[i].content)); } catch (e) { problems.push(e.message); if (/nicht erreichbar/.test(e.message)) break; }
+  }
+  progress(jobs.length, jobs.length, 'Fertig');
   const seen = new Set();
-  return { name: path.basename(r.filePaths[0]).replace(/\.[^.]+$/, ''), problems, cards: cards.filter(c => !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())) };
+  return { name: path.basename(r.filePaths[0]).replace(/\.[^.]+$/, ''), problems: [...new Set(problems)], cards: cards.filter(c => !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())) };
 }
 
 function createWindow() {
