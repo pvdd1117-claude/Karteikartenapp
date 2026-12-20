@@ -4,6 +4,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Merge = require('./core/merge');
 const AICards = require('./core/aicards');
+const McpApi = require('./core/mcpapi');
 
 const SYNC_SUBDIR = 'Karteikarten-Sync';
 let win;
@@ -157,6 +158,32 @@ function startUpdater() {
   autoUpdater.checkForUpdates().catch(() => {});
 }
 
+// Lokaler MCP-Server (nur 127.0.0.1, Token nötig): Claude kann Decks/Karten lesen und anlegen.
+const MCP_PORT = 38765;
+function startMcp() {
+  const http = require('http');
+  http.createServer((req, res) => {
+    const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(body ? JSON.stringify(body) : ''); };
+    if (req.headers.authorization !== 'Bearer ' + config.mcpToken) return send(401, { error: 'Token falsch' });
+    if (req.method !== 'POST' || req.url !== '/mcp') return send(405, { error: 'Nur POST /mcp' });
+    let body = '';
+    req.on('data', d => { body += d; if (body.length > 5e6) req.destroy(); });
+    req.on('end', () => queue(() => {
+      let msg;
+      try { msg = JSON.parse(body); } catch { return send(400, { error: 'JSON ungültig' }); }
+      if (Array.isArray(msg)) return send(400, { error: 'Batch nicht unterstützt' });
+      const r = McpApi.handle(state, msg, { now: Date.now(), uid: () => crypto.randomUUID() });
+      if (r.state !== state) {
+        state = Merge.validate(r.state);
+        backup();
+        writeJsonAtomic(userFile('data.json'), state);
+        if (win && !win.isDestroyed()) win.webContents.send('data:changed', state);
+      }
+      r.response ? send(200, r.response) : send(202);
+    }));
+  }).on('error', e => console.error('MCP-Port belegt:', e.message)).listen(MCP_PORT, '127.0.0.1');
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 820, minWidth: 900, minHeight: 600,
@@ -178,6 +205,7 @@ app.whenReady().then(() => {
     config.deviceName = require('os').hostname();
     saveConfig();
   }
+  if (!config.mcpToken) { config.mcpToken = crypto.randomBytes(24).toString('hex'); saveConfig(); }
   state = Object.assign(Merge.emptyState(), readJson(userFile('data.json'), Merge.emptyState()));
 
   ipcMain.handle('data:load', () => ({ state, config }));
@@ -213,6 +241,7 @@ app.whenReady().then(() => {
   ipcMain.handle('folder:open', () => shell.openPath(app.getPath('userData')));
 
   createWindow();
+  startMcp();
 });
 
 // Beim Beenden noch einmal synchronisieren, damit andere Geräte den letzten Stand sehen.

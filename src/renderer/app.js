@@ -574,6 +574,12 @@ function settingsView() {
     <label>API-Schlüssel</label><input class="aiField" id="aiKey" type="password" value="${esc((config.ai || {}).key || '')}" style="width:100%">
     <label>Modell</label><input class="aiField" id="aiModel" value="${esc((config.ai || {}).model || '')}" placeholder="auto" style="width:100%">
   </div>
+  <div class="card-box" style="margin-top:16px"><h3 style="margin-top:0">Claude-Zugriff (MCP)</h3>
+    <p class="muted">Claude kann Decks und Karten lesen und anlegen, solange die App läuft. Nur auf diesem PC erreichbar. Claude Code:</p>
+    <textarea readonly rows="3" onclick="this.select()">claude mcp add --transport http karteikarten http://127.0.0.1:38765/mcp --header "Authorization: Bearer ${esc(config.mcpToken || '')}"</textarea>
+    <p class="muted">Claude Desktop (claude_desktop_config.json, braucht Node):</p>
+    <textarea readonly rows="8" onclick="this.select()">{"mcpServers":{"karteikarten":{"command":"npx","args":["-y","mcp-remote","http://127.0.0.1:38765/mcp","--header","Authorization:Bearer ${esc(config.mcpToken || '')}"]}}}</textarea>
+  </div>
   <div class="card-box" style="margin-top:16px"><h3 style="margin-top:0">Darstellung</h3>
     <select id="theme">${[['system', 'Wie Windows'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) => `<option value="${v}" ${(config.theme || 'system') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
   </div>
@@ -680,6 +686,8 @@ document.addEventListener('keydown', e => {
 });
 
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+window.api.onDataChanged(remote => { S = Merge.merge(S, remote); if (!session) render(); toast('Neue Karten von Claude'); });
 
 (async function init() {
   const r = await window.api.load();

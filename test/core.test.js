@@ -105,3 +105,18 @@ test('KI-Karten: Antwort parsen, Duplikate raus, Text teilen', () => {
   const parts = AI.chunk('aaa\n\nbbb\n\nccc', 8);
   assert.deepEqual(parts, ['aaa\n\nbbb', 'ccc']);
 });
+
+test('MCP: Deck anlegen, Karten hinzufügen, lesen', () => {
+  const Mcp = require('../src/core/mcpapi');
+  let n = 0;
+  const ctx = { now: 1000, uid: () => 'id' + ++n };
+  const call = (s, name, args) => Mcp.handle(s, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, ctx);
+  let r = call(Merge.emptyState(), 'add_cards', { deck: 'Anatomie › Herz', cards: [{ front: 'A?', back: 'a' }, { front: '', back: 'x' }] });
+  assert.match(r.response.result.content[0].text, /^1 Karten/);
+  r = call(r.state, 'add_cards', { deck: 'Anatomie › Herz', cards: [{ front: 'B?', back: 'b', tags: ['t'] }] });
+  assert.equal(Object.keys(r.state.decks).length, 2); // Deck wiederverwendet
+  const list = JSON.parse(call(r.state, 'list_cards', { deck: 'Anatomie' }).response.result.content[0].text);
+  assert.deepEqual(list.map(c => c.front), ['A?', 'B?']);
+  assert.equal(call(r.state, 'nix', {}).response.result.isError, true);
+  assert.equal(Mcp.handle(r.state, { jsonrpc: '2.0', method: 'notifications/initialized' }, ctx).response, null);
+});
