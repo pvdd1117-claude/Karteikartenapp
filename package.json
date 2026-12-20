@@ -34,9 +34,16 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/pvdd1117-claude/Karteikartenapp/releases/download/latest"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "mammoth": "^1.13.1",
     "unpdf": "^3.1.0"
   }

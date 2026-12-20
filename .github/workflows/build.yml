@@ -23,12 +23,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci
+      - name: Version = 1.0.<Lauf-Nummer> (Updater braucht steigende Nummern)
+        shell: bash
+        run: npm version 1.0.${{ github.run_number }} --no-git-tag-version
       - run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
           name: Karteikarten-Windows
           path: |
             dist/*.exe
+            dist/latest.yml
       - name: Release mit .exe (nur main)
         if: github.ref == 'refs/heads/main'
         shell: bash
@@ -36,4 +40,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/*.exe --title "Windows-Build (neuester Stand)" --notes "Setup-.exe installiert die App, die andere .exe startet ohne Installation."
+          gh release create latest dist/*.exe dist/latest.yml --title "Windows-Build (neuester Stand)" --notes "Setup-.exe installiert die App, die andere .exe startet ohne Installation."
