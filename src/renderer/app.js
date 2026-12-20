@@ -457,22 +457,29 @@ async function importCsv() {
   });
 }
 
+window.api.onAiProgress(({ done, total, label }) => {
+  $('#progress').hidden = false;
+  $('#progressLabel').textContent = label;
+  $('#progressBar').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
+  $('#progressText').textContent = total ? done + ' von ' + total + ' Teilen fertig' : 'Bitte warten …';
+});
+
 async function importAi() {
-  toast('Karten werden erzeugt … das kann dauern');
-  const r = await window.api.aiGenerate();
+  const r = await window.api.aiGenerate().finally(() => { $('#progress').hidden = true; });
   if (!r) return;
   if (r.problems.length) toast(r.problems.join(' | '));
   if (!r.cards.length) { if (!r.problems.length) toast('Keine Karten erzeugt'); return; }
   openDialog(`<h3>KI-Import: ${r.cards.length} Karten</h3><p class="muted">Abwählen, was du nicht willst. Bearbeiten geht später.</p>
     <label>Ziel-Deck</label>
-    <select name="deck"><option value="__new">Neues Deck „${esc(r.name)}“</option>${deckOptions(ui.deckId)}</select>
+    <select name="deck"><option value="__new">Neues Deck anlegen</option>${deckOptions(ui.deckId)}</select>
+    <label>Name des neuen Decks</label><input name="deckName" value="${esc(r.name)}" style="width:100%">
     <div style="max-height:300px;overflow:auto;margin-top:8px">${r.cards.map((c, i) => `<label><input type="checkbox" name="pick" value="${i}" checked> <b>${esc(c.front)}</b> → ${esc(c.back)}</label>`).join('')}</div>`, fd => {
     const now = Date.now();
     let deckId = fd.get('deck');
-    if (deckId === '__new') { const d = touch({ id: uid(), name: r.name, parentId: null, createdAt: now }); S.decks[d.id] = d; deckId = d.id; }
+    if (deckId === '__new') { const d = touch({ id: uid(), name: (fd.get('deckName') || '').trim() || r.name, parentId: null, createdAt: now }); S.decks[d.id] = d; deckId = d.id; }
     const picks = fd.getAll('pick').map(Number);
     picks.forEach((i, idx) => {
-      const c = { id: uid(), deckId, front: r.cards[i].front, back: r.cards[i].back, tags: ['ki'], reverse: false, createdAt: now + idx, updatedAt: now };
+      const c = { id: uid(), deckId, front: r.cards[i].front, back: r.cards[i].back, tags: [], reverse: false, createdAt: now + idx, updatedAt: now };
       S.cards[c.id] = c;
     });
     commit();
