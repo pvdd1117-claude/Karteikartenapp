@@ -321,6 +321,7 @@ function cardsView() {
         <div class="spacer"></div>
         <button class="primary" data-act="newCard">Neue Karte</button>
         <button data-act="importCsv">CSV-Import</button>
+        <button data-act="importAi">KI-Import (PDF, Word, Bild)</button>
         <button data-act="exportCsv">CSV-Export</button>
       </div>
       ${sel ? `<div class="row card-box" style="margin-bottom:10px;padding:8px 12px"><b>${sel} ausgewählt</b>
@@ -456,6 +457,30 @@ async function importCsv() {
   });
 }
 
+async function importAi() {
+  toast('Karten werden erzeugt … das kann dauern');
+  const r = await window.api.aiGenerate();
+  if (!r) return;
+  if (r.problems.length) toast(r.problems.join(' | '));
+  if (!r.cards.length) { if (!r.problems.length) toast('Keine Karten erzeugt'); return; }
+  openDialog(`<h3>KI-Import: ${r.cards.length} Karten</h3><p class="muted">Abwählen, was du nicht willst. Bearbeiten geht später.</p>
+    <label>Ziel-Deck</label>
+    <select name="deck"><option value="__new">Neues Deck „${esc(r.name)}“</option>${deckOptions(ui.deckId)}</select>
+    <div style="max-height:300px;overflow:auto;margin-top:8px">${r.cards.map((c, i) => `<label><input type="checkbox" name="pick" value="${i}" checked> <b>${esc(c.front)}</b> → ${esc(c.back)}</label>`).join('')}</div>`, fd => {
+    const now = Date.now();
+    let deckId = fd.get('deck');
+    if (deckId === '__new') { const d = touch({ id: uid(), name: r.name, parentId: null, createdAt: now }); S.decks[d.id] = d; deckId = d.id; }
+    const picks = fd.getAll('pick').map(Number);
+    picks.forEach((i, idx) => {
+      const c = { id: uid(), deckId, front: r.cards[i].front, back: r.cards[i].back, tags: ['ki'], reverse: false, createdAt: now + idx, updatedAt: now };
+      S.cards[c.id] = c;
+    });
+    commit();
+    render();
+    toast(picks.length + ' Karten importiert');
+  });
+}
+
 function exportCsv() {
   const list = filteredCards();
   const rows = [['Vorderseite', 'Rückseite', 'Tags', 'Deck']].concat(list.map(({ card }) => [card.front, card.back, (card.tags || []).join(' '), Model.deckPath(S, card.deckId)]));
@@ -536,6 +561,12 @@ function settingsView() {
     <label>Lernschritte in Minuten (mit Leerzeichen getrennt)</label><input id="learnSteps" value="${(S.settings.learnSteps || [1, 10]).join(' ')}">
     <label><input type="checkbox" id="typeAnswerDefault" ${config.typeAnswer ? 'checked' : ''}> Antwort standardmäßig eintippen</label>
   </div>
+  <div class="card-box" style="margin-top:16px"><h3 style="margin-top:0">KI-Import</h3>
+    <p class="muted">Jeder OpenAI-kompatible Server, z. B. FreeLLMAPI (Standard: http://localhost:3001/v1, Modell „auto“). Bilder brauchen ein Vision-Modell.</p>
+    <label>Server-URL</label><input class="aiField" id="aiUrl" value="${esc((config.ai || {}).url || '')}" placeholder="http://localhost:3001/v1" style="width:100%">
+    <label>API-Schlüssel</label><input class="aiField" id="aiKey" type="password" value="${esc((config.ai || {}).key || '')}" style="width:100%">
+    <label>Modell</label><input class="aiField" id="aiModel" value="${esc((config.ai || {}).model || '')}" placeholder="auto" style="width:100%">
+  </div>
   <div class="card-box" style="margin-top:16px"><h3 style="margin-top:0">Darstellung</h3>
     <select id="theme">${[['system', 'Wie Windows'], ['light', 'Hell'], ['dark', 'Dunkel']].map(([v, l]) => `<option value="${v}" ${(config.theme || 'system') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
   </div>
@@ -567,7 +598,7 @@ const actions = {
   pickDeck: el => { ui.deckId = el.dataset.deck || null; ui.selected.clear(); render(); },
   newCard: () => editCard(null),
   editCard: el => editCard(el.dataset.card),
-  importCsv, exportCsv, exportStats,
+  importCsv, importAi, exportCsv, exportStats,
   bulkMove: () => { const t = $('#moveTarget').value; bulk(c => touch(Object.assign(c, { deckId: t }))); },
   bulkSuspend: () => bulk(c => touch(Object.assign(c, { suspended: !c.suspended }))),
   bulkReset: () => { if (confirm('Lernstand der ausgewählten Karten zurücksetzen?')) { resetCards([...ui.selected].map(id => S.cards[id]).filter(Boolean)); commit(); render(); } },
@@ -617,6 +648,7 @@ document.addEventListener('change', async e => {
   else if (t.id === 'statDeck') { ui.statDeck = t.value; render(); }
   else if (t.id === 'typeToggle') { session.type = t.checked; render(); }
   else if (t.id === 'typeAnswerDefault') { config = await window.api.setConfig({ typeAnswer: t.checked }); }
+  else if (t.classList.contains('aiField')) { config = await window.api.setConfig({ ai: { url: $('#aiUrl').value.trim(), key: $('#aiKey').value.trim(), model: $('#aiModel').value.trim() } }); }
   else if (t.id === 'deviceName') { config = await window.api.setConfig({ deviceName: t.value.trim() || 'Gerät' }); }
   else if (t.id === 'theme') { config = await window.api.setConfig({ theme: t.value }); applyTheme(); }
   else if (t.id === 'newPerDay') { S.settings = touch(Object.assign({}, S.settings, { newPerDay: Math.max(0, Math.min(9999, parseInt(t.value, 10) || 0)) })); commit(); }

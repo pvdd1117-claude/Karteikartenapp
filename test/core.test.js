@@ -96,3 +96,12 @@ test('CSV: Trenner erkennen, Anführungszeichen, Rundreise', () => {
   assert.deepEqual(CSV.parse('a\tb\nc\td'), [['a', 'b'], ['c', 'd']]);
   assert.deepEqual(CSV.parse(CSV.stringify(rows)), rows);
 });
+
+test('KI-Karten: Antwort parsen, Duplikate raus, Text teilen', () => {
+  const AI = require('../src/core/aicards');
+  const r = AI.parseCards('Hier:\n```json\n[{"front":"A?","back":"a"},{"front":"a?","back":"x"},{"front":"","back":"y"},{"front":"B?","back":" b "}]\n```');
+  assert.deepEqual(r, [{ front: 'A?', back: 'a' }, { front: 'B?', back: 'b' }]);
+  assert.deepEqual(AI.parseCards('kaputt'), []);
+  const parts = AI.chunk('aaa\n\nbbb\n\nccc', 8);
+  assert.deepEqual(parts, ['aaa\n\nbbb', 'ccc']);
+});
