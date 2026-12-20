@@ -146,6 +146,18 @@ async function aiGenerate() {
   return { name: path.basename(r.filePaths[0]).replace(/\.[^.]+$/, ''), problems: [...new Set(problems)], cards: cards.filter(c => !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())) };
 }
 
+// Auto-Update über GitHub Releases ("latest"). Portable-Version kann sich nicht selbst ersetzen.
+function startUpdater() {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+  const { autoUpdater } = require('electron-updater');
+  autoUpdater.on('update-downloaded', info => {
+    dialog.showMessageBox(win, { type: 'info', message: 'Neue Version ' + info.version + ' ist bereit.', buttons: ['Jetzt neu starten', 'Später'], defaultId: 0 })
+      .then(r => { if (r.response === 0) autoUpdater.quitAndInstall(); }); // "Später": wird beim Beenden installiert
+  });
+  autoUpdater.on('error', e => console.error('Update:', e.message));
+  autoUpdater.checkForUpdates().catch(() => {});
+}
+
 // Lokaler MCP-Server (nur 127.0.0.1, Token nötig): Claude kann Decks/Karten lesen und anlegen.
 const MCP_PORT = 38765;
 function startMcp() {
@@ -230,6 +242,7 @@ app.whenReady().then(() => {
 
   createWindow();
   startMcp();
+  startUpdater();
 });
 
 // Beim Beenden noch einmal synchronisieren, damit andere Geräte den letzten Stand sehen.
