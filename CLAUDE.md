@@ -10,3 +10,9 @@ Electron-Desktop-App für Windows (Karteikarten, Spaced Repetition, Statistik, S
 - Renderer: `contextIsolation`, kein Node. Nutzerdaten immer mit `esc()` in HTML.
 - Nie committen: Patientendaten, PINs, Binaries (`dist/`, `*.exe`), `data.json`.
 - Änderungen per Pull Request.
+
+## Modelle
+- Hauptagent: Sonnet 5.6, Effort mittel.
+- Einfache, klar umrissene Aufgaben (suchen, auflisten, kleine Textänderungen): Subagent `helfer`.
+- Vor größeren Plänen, bei wiederholten Fehlern und schwierigen Analysen: Subagent `berater`. Ihm Ziel, bisherige Versuche, Fehlermeldungen und Dateipfade mitgeben, denn er sieht den Verlauf nicht.
+- Größere Änderungen: erst kurzen Plan vorlegen und Freigabe abwarten, dann bauen.
